@@ -10,7 +10,7 @@
     <form method="POST" action="{% if is_register %}{{ url_for('register') }}{% else %}{{ url_for('login') }}{% endif %}">
         <div class="form-group">
             <label for="username">Username:</label>
-            <input type="text" id="username" name="username" required autofocus autocomplete="off">
+            <input type="text" id="username" name="username" required>
         </div>
 
         <div class="form-group">
