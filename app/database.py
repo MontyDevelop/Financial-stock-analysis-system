@@ -93,6 +93,50 @@ def verify_password(stored_hash_string, candidate_password):
         return False
 
 
+def create_price_alert(user_id, stock_symbol, target_price, condition):
+    conn = get_db_connection()
+    cursor = conn.cursor()
+    cursor.execute(
+        """
+        INSERT INTO alerts (user_id, stock_symbol, target_price, condition, is_active)
+        VALUES (?, ?, ?, ?, 1)
+        """,
+        (user_id, stock_symbol, target_price, condition),
+    )
+    conn.commit()
+    conn.close()
+
+
+def get_user_alerts(user_id):
+    conn = get_db_connection()
+    cursor = conn.cursor()
+    cursor.execute(
+        """
+        SELECT alert_id, stock_symbol, target_price, condition, is_active, created_at
+        FROM alerts
+        WHERE user_id = ?
+        ORDER BY created_at DESC
+        """,
+        (user_id,),
+    )
+    rows = cursor.fetchall()
+    conn.close()
+
+    alert_list = []
+    for i in range(0, len(rows)):
+        row = rows[i]
+        item = {
+            "alert_id": row["alert_id"],
+            "stock_symbol": row["stock_symbol"],
+            "target_price": row["target_price"],
+            "condition": row["condition"],
+            "is_active": row["is_active"],
+            "created_at": row["created_at"],
+        }
+        alert_list.append(item)
+
+    return alert_list
+
 # ----- Smoke Test -----
 if __name__ == "__main__":
     init_db()

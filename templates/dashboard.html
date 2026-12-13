@@ -263,12 +263,24 @@
         </div>
     </div>
 
+    {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+            {% for category, message in messages %}
+                <div style="margin-bottom: 16px; padding: 10px 14px; border: 1px dashed #64748b; border-radius: 4px; font-size: 13px; font-weight: bold; background-color: {% if category == 'danger' %}#fef2f2; color: #b91c1c;{% else %}#f0fdf4; color: #15803d;{% endif %}">
+                    {{ message }}
+                </div>
+            {% endfor %}
+        {% endif %}
+    {% endwith %}
+
     <!-- Alert Configuration Form -->
     <div class="alert-section">
-        <div class="alert-title">Create Automated Email Alert Trigger:</div>
-        <form class="alert-form" method="POST" action="#">
+        <div class="alert-title">Set Price Alert Trigger ({{ stock.symbol }}):</div>
+        <form class="alert-form" method="POST" action="{{ url_for('set_alert') }}">
+            <input type="hidden" name="stock_symbol" value="{{ stock.symbol }}">
+
             <label style="font-size: 13px;">Target Price ($):</label>
-            <input type="number" step="0.01" class="alert-input" name="target_price" placeholder="185.00" required>
+            <input type="number" step="0.01" min="0.01" class="alert-input" name="target_price" placeholder="185.00" required>
 
             <label style="font-size: 13px;">Condition:</label>
             <select class="alert-select" name="condition">
@@ -276,8 +288,38 @@
                 <option value="BELOW">BELOW</option>
             </select>
 
-            <button type="button" class="btn-alert">Set Alert</button>
+            <button type="submit" class="btn-alert">Set Alert</button>
         </form>
+
+        <div style="margin-top: 16px; border-top: 1px solid #cbd5e1; padding-top: 12px;">
+            <div style="font-size: 13px; font-weight: bold; margin-bottom: 8px;">Your Saved Price Alerts:</div>
+            {% if alerts and alerts|length > 0 %}
+                <table style="width: 100%; border-collapse: collapse; font-size: 13px; background-color: #ffffff;">
+                    <thead>
+                        <tr style="background-color: #f1f5f9;">
+                            <th style="border: 1px solid #cbd5e1; padding: 6px; text-align: left;">Stock</th>
+                            <th style="border: 1px solid #cbd5e1; padding: 6px; text-align: left;">Condition</th>
+                            <th style="border: 1px solid #cbd5e1; padding: 6px; text-align: left;">Target Price</th>
+                            <th style="border: 1px solid #cbd5e1; padding: 6px; text-align: left;">Status</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for item in alerts %}
+                        <tr>
+                            <td style="border: 1px solid #cbd5e1; padding: 6px; font-weight: bold;">{{ item.stock_symbol }}</td>
+                            <td style="border: 1px solid #cbd5e1; padding: 6px;">{{ item.condition }}</td>
+                            <td style="border: 1px solid #cbd5e1; padding: 6px;">${{ "%.2f"|format(item.target_price) }}</td>
+                            <td style="border: 1px solid #cbd5e1; padding: 6px; color: #15803d; font-weight: bold;">
+                                {% if item.is_active == 1 %}Active{% else %}Triggered{% endif %}
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            {% else %}
+                <p style="font-size: 12px; color: #64748b;">No price alerts saved yet.</p>
+            {% endif %}
+        </div>
     </div>
 </div>
 

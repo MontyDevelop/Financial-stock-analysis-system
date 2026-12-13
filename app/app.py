@@ -11,7 +11,14 @@ from algorithms import (
     merge_sort_stocks,
 )
 from data_parser import fetch_stock_data
-from database import get_db_connection, hash_password, init_db, verify_password
+from database import (
+    create_price_alert,
+    get_db_connection,
+    get_user_alerts,
+    hash_password,
+    init_db,
+    verify_password,
+)
 
 app = Flask(__name__, template_folder="../templates", static_folder="../static")
 app.secret_key = os.environ.get("FLASK_SECRET_KEY", os.urandom(24).hex())
@@ -259,12 +266,65 @@ def dashboard():
     for i in range(0, limit):
         top_5_stocks.append(sorted_basket[i])
 
+    user_alerts = get_user_alerts(session["user_id"])
+
     return render_template(
         "dashboard.html",
         stock=target_data,
         top_5=top_5_stocks,
         active_user=session.get("username"),
+        alerts=user_alerts,
     )
+
+
+# ROUTE 4B: Save Price Alert Trigger
+@app.route("/set_alert", methods=["POST"])
+def set_alert():
+    if "user_id" not in session:
+        flash("Unauthorized access: Please log in first.", "danger")
+        return redirect(url_for("login"))
+
+    raw_symbol = request.form.get("stock_symbol", "")
+    stock_symbol = raw_symbol.strip().upper()
+
+    raw_price = request.form.get("target_price", "")
+    condition = request.form.get("condition", "").strip().upper()
+
+    if stock_symbol == "":
+        flash("Stock symbol is required to set an alert.", "danger")
+        return redirect(url_for("dashboard"))
+
+    if condition != "ABOVE" and condition != "BELOW":
+        flash("Condition must be ABOVE or BELOW.", "danger")
+        return redirect(url_for("dashboard", ticker=stock_symbol))
+
+    try:
+        target_price = float(raw_price)
+    except ValueError:
+        flash("Target price must be a valid number.", "danger")
+        return redirect(url_for("dashboard", ticker=stock_symbol))
+
+    if target_price <= 0:
+        flash("Target price must be greater than $0.00.", "danger")
+        return redirect(url_for("dashboard", ticker=stock_symbol))
+
+    create_price_alert(
+        session["user_id"],
+        stock_symbol,
+        round(target_price, 2),
+        condition,
+    )
+    flash(
+        "Price alert saved for "
+        + stock_symbol
+        + " ("
+        + condition
+        + " $"
+        + str(round(target_price, 2))
+        + ").",
+        "success",
+    )
+    return redirect(url_for("dashboard", ticker=stock_symbol))
 
 
 # ROUTE 5: Logout & Session Termination
