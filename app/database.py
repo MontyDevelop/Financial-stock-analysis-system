@@ -2,7 +2,8 @@ import hashlib
 import os
 import sqlite3
 
-DB_NAME = "stock_system.db"
+BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+DB_NAME = os.path.join(BASE_DIR, "stock_system.db")
 
 
 # ----- Connection to Database -----
@@ -107,6 +108,74 @@ def create_price_alert(user_id, stock_symbol, target_price, condition):
     conn.close()
 
 
+def evaluate_user_alerts(user_id, stock_symbol, current_price):
+    """Checks active alerts for a stock and marks them triggered (is_active = 0) if crossed."""
+    if current_price <= 0:
+        return []
+
+    conn = get_db_connection()
+    cursor = conn.cursor()
+    cursor.execute(
+        """
+        SELECT alert_id, target_price, condition
+        FROM alerts
+        WHERE user_id = ? AND stock_symbol = ? AND is_active = 1
+        """,
+        (user_id, stock_symbol),
+    )
+    active_rows = cursor.fetchall()
+
+    triggered_messages = []
+    for i in range(0, len(active_rows)):
+        row = active_rows[i]
+        alert_id = row["alert_id"]
+        target = row["target_price"]
+        cond = row["condition"]
+
+        is_triggered = False
+        if cond == "ABOVE" and current_price >= target:
+            is_triggered = True
+        elif cond == "BELOW" and current_price <= target:
+            is_triggered = True
+
+        if is_triggered:
+            cursor.execute(
+                "UPDATE alerts SET is_active = 0 WHERE alert_id = ?",
+                (alert_id,),
+            )
+            msg = (
+                "Alert Triggered: "
+                + stock_symbol
+                + " reached $"
+                + str(round(current_price, 2))
+                + " ("
+                + cond
+                + " $"
+                + str(round(target, 2))
+                + ")."
+            )
+            triggered_messages.append(msg)
+
+    if len(triggered_messages) > 0:
+        conn.commit()
+
+    conn.close()
+    return triggered_messages
+
+
+def delete_price_alert(alert_id, user_id):
+    conn = get_db_connection()
+    cursor = conn.cursor()
+    cursor.execute(
+        "DELETE FROM alerts WHERE alert_id = ? AND user_id = ?",
+        (alert_id, user_id),
+    )
+    deleted = cursor.rowcount > 0
+    conn.commit()
+    conn.close()
+    return deleted
+
+
 def get_user_alerts(user_id):
     conn = get_db_connection()
     cursor = conn.cursor()
@@ -115,7 +184,7 @@ def get_user_alerts(user_id):
         SELECT alert_id, stock_symbol, target_price, condition, is_active, created_at
         FROM alerts
         WHERE user_id = ?
-        ORDER BY created_at DESC
+        ORDER BY created_at DESC, alert_id DESC
         """,
         (user_id,),
     )
@@ -136,6 +205,7 @@ def get_user_alerts(user_id):
         alert_list.append(item)
 
     return alert_list
+
 
 # ----- Smoke Test -----
 if __name__ == "__main__":

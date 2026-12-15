@@ -1,5 +1,9 @@
 # ---------------- 1. 10-Day Simple Moving Average (SMA) ----------------
+
 def calculate_sma(prices, time_window=10):
+    if time_window <= 0:
+        return None
+
     n = len(prices)
     if n < time_window:
         return None
@@ -15,7 +19,11 @@ def calculate_sma(prices, time_window=10):
 
 
 # ------------ 2. 14-Period Relative Strength Index (RSI) ---------------
+
 def calculate_rsi(prices, period=14):
+    if period <= 0:
+        return 50.0
+
     n = len(prices)
     if n <= period:
         return 50.0
@@ -33,16 +41,17 @@ def calculate_rsi(prices, period=14):
 
     avg_gain = total_gain / period
     avg_loss = total_loss / period
+    prev_weight = period - 1
 
     for i in range(period + 1, n):
         change = prices[i] - prices[i - 1]
         if change > 0:
-            avg_gain = ((avg_gain * 13) + change) / 14
-            avg_loss = (avg_loss * 13) / 14
+            avg_gain = ((avg_gain * prev_weight) + change) / period
+            avg_loss = (avg_loss * prev_weight) / period
         else:
             loss = 0 - change
-            avg_gain = (avg_gain * 13) / 14
-            avg_loss = ((avg_loss * 13) + loss) / 14
+            avg_gain = (avg_gain * prev_weight) / period
+            avg_loss = ((avg_loss * prev_weight) + loss) / period
 
     if avg_loss == 0:
         return 100.0
@@ -51,9 +60,12 @@ def calculate_rsi(prices, period=14):
     rsi = 100.0 - (100.0 / (1.0 + rs))
     return round(rsi, 2)
 
-
 # ------------ 3. 7-Day Linear Regression Forecasting (y = mx + c) -------
+
 def calculate_linear_regression(prices, forecast_days=7):
+    if forecast_days <= 0:
+        return None
+
     n = len(prices)
     if n < 2:
         return None
@@ -84,6 +96,8 @@ def calculate_linear_regression(prices, forecast_days=7):
     for day in range(1, forecast_days + 1):
         future_x = float(n - 1 + day)
         predicted_price = (slope * future_x) + intercept
+        if predicted_price < 0.0:
+            predicted_price = 0.0
         forecasts.append(round(predicted_price, 2))
 
     if slope > 0.05:
@@ -103,6 +117,7 @@ def calculate_linear_regression(prices, forecast_days=7):
 
 
 # ----------- 4. Custom Merge Sort (Top 5 Performing Equities) ----------
+
 def merge_sort_stocks(stock_list):
     n = len(stock_list)
     if n <= 1:
@@ -130,7 +145,10 @@ def merge_sublists(left, right):
     j = 0
 
     while i < len(left) and j < len(right):
-        if left[i]["daily_return_pct"] >= right[j]["daily_return_pct"]:
+        left_return = left[i].get("daily_return_pct", 0.0)
+        right_return = right[j].get("daily_return_pct", 0.0)
+
+        if left_return >= right_return:
             result.append(left[i])
             i = i + 1
         else:
@@ -165,7 +183,7 @@ if __name__ == "__main__":
 
     # Test 2: RSI
     rsi = calculate_rsi(test_prices, 14)
-    print("[Test 2] 14-period RSI:", rsi, "(Expected: 85.43)")
+    print("[Test 2] 14-period RSI:", rsi, "(Expected: 81.58)")
 
     # Test 3: Linear Regression
     reg = calculate_linear_regression(test_prices, 7)

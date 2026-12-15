@@ -6,10 +6,41 @@ import urllib.request
 API_BASE_URL = "https://query1.finance.yahoo.com/v8/finance/chart/"
 USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"
 
+# Lightweight 60-second in-memory cache to avoid redundant network requests
+CACHE_TTL_SECONDS = 60.0
+QUOTE_CACHE = {}
+
+
+def is_valid_ticker_format(ticker):
+    if len(ticker) == 0 or len(ticker) > 15:
+        return False
+
+    allowed_extra = ".-^"
+    for i in range(0, len(ticker)):
+        ch = ticker[i]
+        is_alpha_num = ("A" <= ch <= "Z") or ("0" <= ch <= "9")
+        if not is_alpha_num and ch not in allowed_extra:
+            return False
+
+    return True
+
 
 # ----------------------- Part 1: Fetch Stock Data -----------------------
-def fetch_stock_data(stock_name):
+def fetch_stock_data(stock_name, use_cache=True):
     clean_stock_name = stock_name.strip().upper()
+
+    if not is_valid_ticker_format(clean_stock_name):
+        return {
+            "success": False,
+            "error": "Invalid ticker symbol format: '" + clean_stock_name + "'.",
+        }
+
+    now = time.time()
+    if use_cache and clean_stock_name in QUOTE_CACHE:
+        cached_entry = QUOTE_CACHE[clean_stock_name]
+        if (now - cached_entry["stored_at"]) < CACHE_TTL_SECONDS:
+            return cached_entry["payload"]
+
     target_url = API_BASE_URL + clean_stock_name + "?range=1mo&interval=1d"
 
     headers = {
@@ -33,7 +64,13 @@ def fetch_stock_data(stock_name):
         raw_text = raw_bytes.decode("utf-8")
         data = json.loads(raw_text)
 
-        return parse_market_payload(clean_stock_name, data)
+        parsed = parse_market_payload(clean_stock_name, data)
+        if parsed["success"]:
+            QUOTE_CACHE[clean_stock_name] = {
+                "stored_at": time.time(),
+                "payload": parsed,
+            }
+        return parsed
 
     except urllib.error.HTTPError as http_err:
         return {
@@ -147,7 +184,7 @@ if __name__ == "__main__":
     # Test Case 1: Valid Stock Symbol
     target_ticker = "AAPL"
     start_time = time.perf_counter()
-    result_valid = fetch_stock_data(target_ticker)
+    result_valid = fetch_stock_data(target_ticker, use_cache=False)
     elapsed_ms = (time.perf_counter() - start_time) * 1000
 
     print("\n[Test 1] Valid Symbol Test:", target_ticker)
@@ -162,7 +199,7 @@ if __name__ == "__main__":
 
     # Test Case 2: Invalid Stock Symbol
     invalid_ticker = "INVALID_TICKER_999"
-    result_invalid = fetch_stock_data(invalid_ticker)
+    result_invalid = fetch_stock_data(invalid_ticker, use_cache=False)
     print("\n[Test 2] Erroneous Symbol Test:", invalid_ticker)
     print(" -> Handled Gracefully:", not result_invalid["success"])
     print(" -> Error Message     :", result_invalid.get("error"))

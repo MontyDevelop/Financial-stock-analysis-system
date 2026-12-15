@@ -13,6 +13,8 @@ from algorithms import (
 from data_parser import fetch_stock_data
 from database import (
     create_price_alert,
+    delete_price_alert,
+    evaluate_user_alerts,
     get_db_connection,
     get_user_alerts,
     hash_password,
@@ -20,7 +22,7 @@ from database import (
     verify_password,
 )
 
-app = Flask(__name__, template_folder="../templates", static_folder="../static")
+app = Flask(__name__, template_folder="../templates")
 app.secret_key = os.environ.get("FLASK_SECRET_KEY", os.urandom(24).hex())
 
 init_db()
@@ -236,6 +238,14 @@ def dashboard():
             "regression": reg_val,
         }
 
+        triggered = evaluate_user_alerts(
+            session["user_id"],
+            market_payload["symbol"],
+            market_payload["current_price"],
+        )
+        for i in range(0, len(triggered)):
+            flash(triggered[i], "success")
+
     leaderboard_candidates = []
     for i in range(0, len(MARKET_BASKET)):
         sym = MARKET_BASKET[i]
@@ -325,6 +335,23 @@ def set_alert():
         "success",
     )
     return redirect(url_for("dashboard", ticker=stock_symbol))
+
+
+# ROUTE 4C: Delete Saved Price Alert
+@app.route("/delete_alert/<int:alert_id>", methods=["POST"])
+def delete_alert(alert_id):
+    if "user_id" not in session:
+        flash("Unauthorized access: Please log in first.", "danger")
+        return redirect(url_for("login"))
+
+    current_ticker = request.form.get("current_ticker", "AAPL").strip().upper()
+    removed = delete_price_alert(alert_id, session["user_id"])
+    if removed:
+        flash("Price alert removed.", "info")
+    else:
+        flash("Alert could not be found.", "danger")
+
+    return redirect(url_for("dashboard", ticker=current_ticker))
 
 
 # ROUTE 5: Logout & Session Termination
