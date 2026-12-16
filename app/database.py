@@ -50,7 +50,11 @@ def init_db():
 
 
 # ----- Password Hashing & Verification -----
+
 def hash_password(plain_text_password):
+    if not isinstance(plain_text_password, str) or len(plain_text_password) == 0:
+        raise ValueError("Password must be a non-empty string.")
+
     salt = os.urandom(16).hex()
     iterations = 100000
 

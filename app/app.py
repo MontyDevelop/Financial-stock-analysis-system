@@ -29,6 +29,9 @@ init_db()
 
 
 # ----- Login Security & 15-Minute Lockout Check -----
+
+DUMMY_HASH = "100000$00112233445566778899aabbccddeeff$" + ("0" * 64)
+
 def verify_login_security(username_input, password_input):
     conn = get_db_connection()
     cursor = conn.cursor()
@@ -41,14 +44,15 @@ def verify_login_security(username_input, password_input):
         user = cursor.fetchone()
 
         if user is None:
-            return "INVALID_CREDENTIALS"
+            verify_password(DUMMY_HASH, password_input)
+            return "INVALID_CREDENTIALS", None
 
         if user["lockout_until"] is not None:
             current_time = datetime.now()
             lockout_until = datetime.fromisoformat(user["lockout_until"])
 
             if current_time < lockout_until:
-                return "ACCOUNT_LOCKED_OUT"
+                return "ACCOUNT_LOCKED_OUT", None
 
             cursor.execute(
                 "UPDATE users SET failed_attempts = 0, lockout_until = NULL WHERE user_id = ?",
@@ -67,7 +71,7 @@ def verify_login_security(username_input, password_input):
                 (user["user_id"],),
             )
             conn.commit()
-            return "LOGIN_SUCCESS"
+            return "LOGIN_SUCCESS", user["user_id"]
 
         new_attempts = failed_attempts + 1
 
@@ -78,14 +82,14 @@ def verify_login_security(username_input, password_input):
                 (new_attempts, lockout_time, user["user_id"]),
             )
             conn.commit()
-            return "ACCOUNT_LOCKED_OUT"
+            return "ACCOUNT_LOCKED_OUT", None
 
         cursor.execute(
             "UPDATE users SET failed_attempts = ? WHERE user_id = ?",
             (new_attempts, user["user_id"]),
         )
         conn.commit()
-        return "INVALID_CREDENTIALS"
+        return "INVALID_CREDENTIALS", None
 
     finally:
         conn.close()
@@ -151,30 +155,15 @@ def login():
         username = request.form.get("username", "").strip()
         password = request.form.get("password", "")
 
-        result = verify_login_security(username, password)
+        status, user_id = verify_login_security(username, password)
 
-        if result == "LOGIN_SUCCESS":
-            conn = get_db_connection()
-            cursor = conn.cursor()
-            try:
-                cursor.execute(
-                    "SELECT user_id FROM users WHERE username = ?",
-                    (username,),
-                )
-                user = cursor.fetchone()
-            finally:
-                conn.close()
-
-            if user is None:
-                flash("Invalid credentials. Please try again.", "danger")
-                return render_template("login.html", is_register=False)
-
-            session["user_id"] = user["user_id"]
+        if status == "LOGIN_SUCCESS" and user_id is not None:
+            session["user_id"] = user_id
             session["username"] = username
             flash("Welcome back, " + username + "! Session active.", "success")
             return redirect(url_for("dashboard"))
 
-        if result == "ACCOUNT_LOCKED_OUT":
+        if status == "ACCOUNT_LOCKED_OUT":
             flash(
                 "Security Alert: Your account is locked. Please try again after 15 minutes.",
                 "danger",
@@ -249,7 +238,11 @@ def dashboard():
     leaderboard_candidates = []
     for i in range(0, len(MARKET_BASKET)):
         sym = MARKET_BASKET[i]
-        quote = fetch_stock_data(sym)
+        if sym == ticker and market_payload["success"]:
+            quote = market_payload
+        else:
+            quote = fetch_stock_data(sym)
+
         if quote["success"] and len(quote["close_prices"]) >= 2:
             close_list = quote["close_prices"]
             last_idx = len(close_list) - 1
@@ -257,14 +250,14 @@ def dashboard():
 
             p_today = close_list[last_idx]
             p_yesterday = close_list[prev_idx]
-            pct_change = round(((p_today - p_yesterday) / p_yesterday) * 100, 2)
-
-            stock_record = {
-                "symbol": sym,
-                "daily_return_pct": pct_change,
-                "price": p_today,
-            }
-            leaderboard_candidates.append(stock_record)
+            if p_yesterday > 0:
+                pct_change = round(((p_today - p_yesterday) / p_yesterday) * 100, 2)
+                stock_record = {
+                    "symbol": sym,
+                    "daily_return_pct": pct_change,
+                    "price": p_today,
+                }
+                leaderboard_candidates.append(stock_record)
 
     sorted_basket = merge_sort_stocks(leaderboard_candidates)
 

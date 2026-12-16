@@ -11,38 +11,26 @@ CACHE_TTL_SECONDS = 60.0
 QUOTE_CACHE = {}
 
 
-def is_valid_ticker_format(ticker):
-    if len(ticker) == 0 or len(ticker) > 15:
+VALID_TICKER_CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.-^"
+
+def is_valid_ticker_format(symbol):
+    if len(symbol) == 0 or len(symbol) > 12:
         return False
-
-    allowed_extra = ".-^"
-    for i in range(0, len(ticker)):
-        ch = ticker[i]
-        is_alpha_num = ("A" <= ch <= "Z") or ("0" <= ch <= "9")
-        if not is_alpha_num and ch not in allowed_extra:
+    for i in range(0, len(symbol)):
+        if symbol[i] not in VALID_TICKER_CHARS:
             return False
-
     return True
 
 
-# ----------------------- Part 1: Fetch Stock Data -----------------------
-def fetch_stock_data(stock_name, use_cache=True):
+def fetch_stock_data(stock_name):
     clean_stock_name = stock_name.strip().upper()
-
     if not is_valid_ticker_format(clean_stock_name):
         return {
             "success": False,
-            "error": "Invalid ticker symbol format: '" + clean_stock_name + "'.",
+            "error": "Invalid ticker format: Use letters, numbers, '.', '-', or '^' only.",
         }
 
-    now = time.time()
-    if use_cache and clean_stock_name in QUOTE_CACHE:
-        cached_entry = QUOTE_CACHE[clean_stock_name]
-        if (now - cached_entry["stored_at"]) < CACHE_TTL_SECONDS:
-            return cached_entry["payload"]
-
     target_url = API_BASE_URL + clean_stock_name + "?range=1mo&interval=1d"
-
     headers = {
         "User-Agent": USER_AGENT,
         "Accept": "application/json",
@@ -50,27 +38,18 @@ def fetch_stock_data(stock_name, use_cache=True):
     req = urllib.request.Request(target_url, headers=headers)
 
     try:
-        response = urllib.request.urlopen(req, timeout=5.0)
-        if response.status != 200:
-            response.close()
-            return {
-                "success": False,
-                "error": "Server returned error code " + str(response.status),
-            }
+        with urllib.request.urlopen(req, timeout=5.0) as response:
+            if response.status != 200:
+                return {
+                    "success": False,
+                    "error": "Server returned error code " + str(response.status),
+                }
 
-        raw_bytes = response.read()
-        response.close()
+            raw_bytes = response.read()
 
         raw_text = raw_bytes.decode("utf-8")
         data = json.loads(raw_text)
-
-        parsed = parse_market_payload(clean_stock_name, data)
-        if parsed["success"]:
-            QUOTE_CACHE[clean_stock_name] = {
-                "stored_at": time.time(),
-                "payload": parsed,
-            }
-        return parsed
+        return parse_market_payload(clean_stock_name, data)
 
     except urllib.error.HTTPError as http_err:
         return {
