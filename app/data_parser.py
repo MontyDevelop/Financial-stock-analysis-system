@@ -22,13 +22,23 @@ def is_valid_ticker_format(symbol):
     return True
 
 
-def fetch_stock_data(stock_name):
+def fetch_stock_data(stock_name, use_cache=True):
     clean_stock_name = stock_name.strip().upper()
     if not is_valid_ticker_format(clean_stock_name):
         return {
             "success": False,
             "error": "Invalid ticker format: Use letters, numbers, '.', '-', or '^' only.",
         }
+
+    # Check if a fresh quote is already in the 60-second cache
+    if use_cache:
+        if clean_stock_name in QUOTE_CACHE:
+            entry = QUOTE_CACHE[clean_stock_name]
+            cached_time = entry[0]
+            cached_payload = entry[1]
+            age_seconds = time.time() - cached_time
+            if age_seconds < CACHE_TTL_SECONDS:
+                return cached_payload
 
     target_url = API_BASE_URL + clean_stock_name + "?range=1mo&interval=1d"
     headers = {
@@ -49,7 +59,13 @@ def fetch_stock_data(stock_name):
 
         raw_text = raw_bytes.decode("utf-8")
         data = json.loads(raw_text)
-        return parse_market_payload(clean_stock_name, data)
+        parsed = parse_market_payload(clean_stock_name, data)
+
+        # Save valid results into the 60-second cache
+        if parsed["success"]:
+            QUOTE_CACHE[clean_stock_name] = (time.time(), parsed)
+
+        return parsed
 
     except urllib.error.HTTPError as http_err:
         return {
