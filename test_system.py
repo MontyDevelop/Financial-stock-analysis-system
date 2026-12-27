@@ -165,7 +165,7 @@ class StockAnalyticsSystemTestSuite(unittest.TestCase):
 
         bad_format = data_parser.fetch_stock_data("AAPL; DROP TABLE users;")
         self.assertFalse(bad_format["success"])
-        self.assertIn("Invalid ticker symbol format", bad_format["error"])
+        self.assertIn("Invalid ticker format", bad_format["error"])
 
     # -------------------------------------------------------------------------
     # SECTION C: Database 3NF Integrity, PBKDF2, Lockout & Alerts (SC1, SC3, SC6)

@@ -4,96 +4,9 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{% block title %}Financial Stock Analytics System{% endblock %}</title>
-    <style>
-        body {
-            font-family: Arial, sans-serif;
-            background-color: #f4f7f6;
-            margin: 0;
-            padding: 0;
-        }
-        .container {
-            max-width: 460px;
-            margin: 70px auto;
-            background-color: #ffffff;
-            padding: 30px;
-            border: 1px solid #cccccc;
-            border-radius: 6px;
-        }
-        h2 {
-            text-align: center;
-            color: #000000;
-            margin-bottom: 24px;
-            font-size: 20px;
-        }
-        .form-group {
-            margin-bottom: 16px;
-        }
-        label {
-            display: block;
-            font-weight: bold;
-            margin-bottom: 6px;
-            font-size: 14px;
-            color: #333333;
-        }
-        input[type="text"], input[type="password"] {
-            width: 100%;
-            padding: 10px;
-            border: 1px solid #999999;
-            border-radius: 4px;
-            box-sizing: border-box;
-            font-size: 14px;
-        }
-        .btn-group {
-            display: flex;
-            gap: 12px;
-            margin-top: 20px;
-        }
-        .btn {
-            flex: 1;
-            padding: 10px;
-            border: none;
-            border-radius: 4px;
-            font-size: 14px;
-            font-weight: bold;
-            cursor: pointer;
-            text-align: center;
-            text-decoration: none;
-        }
-        .btn-green {
-            background-color: #16a34a;
-            color: #ffffff;
-        }
-        .btn-blue {
-            background-color: #2563eb;
-            color: #ffffff;
-        }
-        .alert-banner {
-            margin-top: 20px;
-            padding: 12px;
-            border-radius: 4px;
-            font-size: 13px;
-            text-align: center;
-            font-weight: bold;
-            border: 1px dashed #999999;
-        }
-        .alert-danger {
-            background-color: #fef2f2;
-            color: #b91c1c;
-            border-color: #f87171;
-        }
-        .alert-success {
-            background-color: #f0fdf4;
-            color: #15803d;
-            border-color: #4ade80;
-        }
-        .alert-info {
-            background-color: #f0f9ff;
-            color: #0369a1;
-            border-color: #38bdf8;
-        }
-    </style>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 </head>
-<body>
+<body class="auth-body">
     <div class="container">
         {% block content %}{% endblock %}
 
